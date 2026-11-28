@@ -45,3 +45,10 @@ credentials.json
 credentials/ios/
 credentials/*.p8
 build.json
+
+# Windows desktop build (desktop/web and desktop/icon.png are copied in by CI)
+desktop/web/
+desktop/release/
+desktop/icon.png
+credentials/android.jks
+Stremie.apk

@@ -1,0 +1,35 @@
+{
+  "name": "stremie-desktop",
+  "productName": "Stremie",
+  "version": "0.1.0",
+  "description": "Stremie for Windows",
+  "author": "drluciano",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:x64": "electron-builder --win --x64",
+    "dist:arm64": "electron-builder --win --arm64"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.drluciano.stremie",
+    "productName": "Stremie",
+    "directories": { "output": "release" },
+    "files": ["main.js", "icon.png", "web/**/*"],
+    "win": {
+      "icon": "icon.png",
+      "target": ["nsis", "zip"],
+      "artifactName": "Stremie-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Stremie-Setup-${version}-windows-${arch}.${ext}"
+    }
+  }
+}

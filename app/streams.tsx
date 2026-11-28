@@ -57,7 +57,8 @@ export default function Streams() {
     const native = isNativePlayable(resolved.filename);
     if (externalPlayer === 'builtin') return go('builtin');
     if (externalPlayer !== 'auto') return go(externalPlayer);
-    if (native) return go('builtin');
+    // Android's player (ExoPlayer) and the Windows app (Chromium) handle MKV themselves, so only iOS needs the picker.
+    if (native || Platform.OS !== 'ios') return go('builtin');
 
     const options = [...EXTERNAL_PLAYERS.map((x) => ({ id: x.id, label: `Open in ${x.name}` })), { id: 'builtin', label: 'Try built-in player' }, { id: 'copy', label: 'Copy link' }];
     const message = `${resolved.filename}\nThis file type usually needs an external player on iOS.`;

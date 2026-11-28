@@ -1,0 +1,92 @@
+# Builds Stremie for Windows (x64 and ARM64) on GitHub's runners and publishes installers.
+#
+# The Windows app is the Expo web build wrapped in Electron (see desktop/main.js). Nothing to set up:
+# no secrets and no EAS builds are used.
+#
+#   Push to main  -> https://github.com/drluciano/stremie/releases/tag/windows-latest
+#   Pull request  -> installers are attached to the run (Actions -> this run -> Artifacts)
+#   Actions tab   -> "Run workflow" builds any branch
+#
+# The installers are not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first
+# time: click "More info", then "Run anyway".
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'credentials/**', 'scripts/**', '.github/workflows/android.yml', '.github/workflows/testflight.yml']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'credentials/**', 'scripts/**', '.github/workflows/android.yml', '.github/workflows/testflight.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Export the web build
+        run: npx expo export --platform web
+
+      - name: Prepare desktop app
+        run: |
+          rm -rf desktop/web && cp -r dist desktop/web
+          cp assets/images/icon.png desktop/icon.png
+          VERSION=$(node -p 'require("./app.json").expo.version')
+          cd desktop
+          npm ci
+          npm pkg set version="$VERSION"
+
+      - name: Build x64
+        working-directory: desktop
+        run: npx electron-builder --win --x64 --publish never -c.buildVersion="${{ github.run_number }}"
+
+      - name: Build ARM64
+        working-directory: desktop
+        run: npx electron-builder --win --arm64 --publish never -c.buildVersion="${{ github.run_number }}"
+
+      - name: List outputs
+        run: ls -lh desktop/release/*.exe desktop/release/*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stremie-windows
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.zip
+          retention-days: 14
+
+      - name: Publish to the windows-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-latest --cleanup-tag --yes || true
+          gh release create windows-latest desktop/release/*.exe desktop/release/*.zip --prerelease --target "$GITHUB_SHA" \
+            --title "Windows (latest build)" \
+            --notes "Built from $GITHUB_SHA. Pick the Setup file for your PC: x64 for most PCs, arm64 for Snapdragon / Surface Pro X and other ARM laptops. The .zip is a portable copy that needs no install. Windows SmartScreen will warn because the app is not code-signed: click More info, then Run anyway."
+          echo "Installers: https://github.com/${{ github.repository }}/releases/tag/windows-latest" >> "$GITHUB_STEP_SUMMARY"
