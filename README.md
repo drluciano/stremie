@@ -71,6 +71,26 @@ eas update:configure
 eas update --branch preview --message "…"
 ```
 
+## 3. Android APK (sideload, no Play Store)
+
+`.github/workflows/android.yml` builds a signed release APK on GitHub's own runners on every push to `main`. It uses no EAS builds and needs no new secrets.
+
+- **Download**: on the phone, open <https://github.com/drluciano/stremie/releases/download/android-latest/Stremie.apk>, then allow installs from your browser when Android asks. The page for all builds is Releases → *Android (latest build)*.
+- **Updates**: each build has a higher version code and the same signature, so installing a newer APK updates the app and keeps your settings.
+- **Signing**: the first run generates a release keystore and commits it encrypted as `credentials/android.enc` (key derived from the `ASC_KEY_P8` secret). If that secret is ever replaced, delete `credentials/android.enc`; the next build makes a new key, and Android will ask you to uninstall the old app once.
+- The APK covers ARM phones, tablets and TV boxes (arm64-v8a, armeabi-v7a) plus x86_64 emulators and Chromebooks. The built-in player (ExoPlayer) plays MKV too, so Android skips the external player picker.
+
+## 4. Windows (x64 and ARM64)
+
+`.github/workflows/windows.yml` exports the Expo web build and wraps it in Electron (`desktop/main.js`), then builds an installer and a portable zip for each architecture on a Windows runner. Download them from Releases → *Windows (latest build)* (<https://github.com/drluciano/stremie/releases/tag/windows-latest>): x64 for most PCs, arm64 for Snapdragon and other ARM laptops.
+
+- The installers are not code-signed, so SmartScreen warns the first time: *More info* → *Run anyway*.
+- Electron serves the app from `app://stremie/` and answers CORS for TMDB, AllDebrid and addon requests, which a plain browser tab would block.
+- Video plays in Chromium: MP4 and MKV with H.264/AAC work. HEVC, AC3/EAC3 and DTS audio will not; use *Copy link* and paste it into VLC for those.
+- Offline downloads are iOS/Android only. Secrets are kept in the app's local storage, not the Windows credential store.
+
+Why Electron rather than react-native-windows: most of the Expo modules this app depends on (`expo-video`, `expo-secure-store`, `expo-file-system`, `expo-image`) have no Windows implementation, so react-native-windows would mean rewriting large parts of the app. Electron reuses the web build as is and builds both architectures from one runner. The cost is a larger download (about 100 MB) and Chromium's codec limits above.
+
 ## Development
 
 ```bash

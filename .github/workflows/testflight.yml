@@ -13,7 +13,7 @@ name: TestFlight
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'desktop/**', 'credentials/android.enc', 'scripts/android-keystore.mjs', '.github/workflows/android.yml', '.github/workflows/windows.yml']
   workflow_dispatch:
 
 concurrency:
