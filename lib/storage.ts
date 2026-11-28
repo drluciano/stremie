@@ -35,4 +35,5 @@ export const KEYS = {
   tmdbKey: 'tmdb_api_key',
   addonUrl: 'stream_addon_url',
   externalPlayer: 'external_player',
+  metaSource: 'meta_source',
 } as const;

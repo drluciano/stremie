@@ -4,34 +4,34 @@ import { Link } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C } from '@/constants/theme';
-import { Paged, TmdbItem, poster, titleOf, typeOf, yearOf } from '@/lib/tmdb';
+import type { MetaItem, Page } from '@/lib/meta';
 
-export function PosterCard({ item, width = 120 }: { item: TmdbItem; width?: number }) {
-  const type = typeOf(item);
+export function PosterCard({ item, width = 120 }: { item: MetaItem; width?: number }) {
+  const type = item.type;
   return (
-    <Link href={{ pathname: '/title/[type]/[id]', params: { type, id: String(item.id) } }} asChild>
+    <Link href={{ pathname: '/title/[type]/[id]', params: { type, id: item.id } }} asChild>
       <Pressable style={{ width }}>
         {({ pressed }) => (
           <View style={{ opacity: pressed ? 0.7 : 1 }}>
             <View style={[styles.poster, { width, height: width * 1.5 }]}>
-              {item.poster_path ? (
-                <Image source={poster(item.poster_path)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+              {item.poster ? (
+                <Image source={item.poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
               ) : (
                 <Text style={styles.noPoster} numberOfLines={3}>
-                  {titleOf(item)}
+                  {item.title}
                 </Text>
               )}
-              {item.vote_average > 0 && (
+              {item.rating > 0 && (
                 <View style={styles.badge}>
-                  <Text style={styles.badgeText}>★ {item.vote_average.toFixed(1)}</Text>
+                  <Text style={styles.badgeText}>★ {item.rating.toFixed(1)}</Text>
                 </View>
               )}
             </View>
             <Text style={styles.title} numberOfLines={1}>
-              {titleOf(item)}
+              {item.title}
             </Text>
             <Text style={styles.sub}>
-              {yearOf(item)} · {type === 'tv' ? 'Series' : 'Movie'}
+              {item.year ? `${item.year} · ` : ''}{type === 'tv' ? 'Series' : 'Movie'}
             </Text>
           </View>
         )}
@@ -48,11 +48,11 @@ export function PosterRow({
 }: {
   title: string;
   queryKey: unknown[];
-  queryFn: () => Promise<Paged<TmdbItem>>;
+  queryFn: () => Promise<Page>;
   enabled?: boolean;
 }) {
   const q = useQuery({ queryKey, queryFn, enabled, staleTime: 10 * 60 * 1000 });
-  const items = (q.data?.results ?? []).filter((i) => i.media_type !== 'person');
+  const items = q.data?.items ?? [];
   return (
     <View style={styles.row}>
       <Text style={styles.rowTitle}>{title}</Text>
@@ -64,7 +64,7 @@ export function PosterRow({
         <FlatList
           horizontal
           data={items}
-          keyExtractor={(i) => `${typeOf(i)}-${i.id}`}
+          keyExtractor={(i) => `${i.type}-${i.id}`}
           renderItem={({ item }) => <PosterCard item={item} />}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}

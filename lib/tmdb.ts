@@ -92,5 +92,7 @@ export function tmdbClient(key: string | null) {
 export const titleOf = (i: TmdbItem) => i.title || i.name || 'Untitled';
 export const yearOf = (i: TmdbItem) => (i.release_date || i.first_air_date || '').slice(0, 4);
 export const typeOf = (i: TmdbItem): MediaType => (i.media_type === 'tv' || (!i.title && i.name) ? 'tv' : 'movie');
-export const poster = (p: string | null, size = 'w342') => (p ? `${IMG}/${size}${p}` : undefined);
-export const backdrop = (p: string | null, size = 'w1280') => (p ? `${IMG}/${size}${p}` : undefined);
+/** TMDB image paths ("/abc.jpg") get the TMDB CDN prefix; full URLs (Cinemeta, metahub) pass through. */
+const img = (p: string | null | undefined, size: string) => (!p ? undefined : /^https?:/.test(p) ? p : `${IMG}/${size}${p}`);
+export const poster = (p: string | null | undefined, size = 'w342') => img(p, size);
+export const backdrop = (p: string | null | undefined, size = 'w1280') => img(p, size);

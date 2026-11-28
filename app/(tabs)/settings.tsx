@@ -9,13 +9,13 @@ import { C } from '@/constants/theme';
 import { addonBase } from '@/lib/addons';
 import { AllDebridError, PinStart, getUser, pinCheck, pinGet } from '@/lib/alldebrid';
 import { EXTERNAL_PLAYERS } from '@/lib/players';
-import { DEFAULT_ADDON_URL, ExternalPlayer, useSettings } from '@/lib/settings';
+import { DEFAULT_ADDON_URL, ExternalPlayer, MetaSource, useSettings } from '@/lib/settings';
 
 export default function Settings() {
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <AllDebridSection />
-      <TmdbSection />
+      <MetadataSection />
       <AddonSection />
       <PlayerSection />
     </ScrollView>
@@ -160,34 +160,54 @@ function AllDebridSection() {
   );
 }
 
-function TmdbSection() {
-  const { tmdbKey, update } = useSettings();
+function MetadataSection() {
+  const { tmdbKey, metaSource, update } = useSettings();
   const [value, setValue] = useState('');
+  const options: { id: MetaSource; name: string; hint: string }[] = [
+    { id: 'cinemeta', name: 'Cinemeta', hint: "Stremio's catalog. Free, no key needed" },
+    { id: 'tmdb', name: 'TMDB', hint: 'Trending lists, cast photos and recommendations. Needs a free key' },
+  ];
+  const usingTmdb = metaSource === 'tmdb';
   return (
     <Section
-      title="TMDB (browse metadata)"
-      footer="Free at themoviedb.org → Settings → API. Either the API key or the longer Read Access Token works.">
-      {tmdbKey ? (
-        <View style={styles.rowBetween}>
-          <Text style={styles.strong}>Key saved ····{tmdbKey.slice(-4)}</Text>
-          <Pressable onPress={() => update({ tmdbKey: null })}>
-            <Text style={{ color: C.bad, fontWeight: '600' }}>Remove</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <>
-          <Field placeholder="TMDB API key or read access token" value={value} onChangeText={setValue} secureTextEntry />
-          <Button
-            title="Save"
-            disabled={!value.trim()}
-            onPress={async () => {
-              await update({ tmdbKey: value.trim() });
-              setValue('');
-            }}
-          />
-          <Button title="Get a TMDB key" kind="secondary" onPress={() => WebBrowser.openBrowserAsync('https://www.themoviedb.org/settings/api')} />
-        </>
-      )}
+      title="Browse metadata"
+      footer={
+        usingTmdb
+          ? 'Get a key at themoviedb.org → Settings → API. Either the API key or the longer Read Access Token works.'
+          : 'Catalogs, search and episode lists come from Cinemeta, the same source Stremio uses.'
+      }>
+      {options.map((o) => (
+        <Pressable key={o.id} onPress={() => update({ metaSource: o.id })} style={styles.rowBetween}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.strong}>{o.name}</Text>
+            <Text style={styles.faint}>{o.hint}</Text>
+          </View>
+          <Text style={{ color: C.accent, fontSize: 18 }}>{metaSource === o.id ? '●' : '○'}</Text>
+        </Pressable>
+      ))}
+      {usingTmdb &&
+        (tmdbKey ? (
+          <View style={styles.rowBetween}>
+            <Text style={styles.strong}>Key saved ····{tmdbKey.slice(-4)}</Text>
+            <Pressable onPress={() => update({ tmdbKey: null })}>
+              <Text style={{ color: C.bad, fontWeight: '600' }}>Remove</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Text style={{ color: C.bad }}>Add a TMDB key to use it. Until then, Cinemeta is used.</Text>
+            <Field placeholder="TMDB API key or read access token" value={value} onChangeText={setValue} secureTextEntry />
+            <Button
+              title="Save"
+              disabled={!value.trim()}
+              onPress={async () => {
+                await update({ tmdbKey: value.trim() });
+                setValue('');
+              }}
+            />
+            <Button title="Get a TMDB key" kind="secondary" onPress={() => WebBrowser.openBrowserAsync('https://www.themoviedb.org/settings/api')} />
+          </>
+        ))}
     </Section>
   );
 }

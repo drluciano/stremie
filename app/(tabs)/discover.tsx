@@ -4,53 +4,37 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, V
 
 import { PosterCard } from '@/components/PosterRow';
 import { C } from '@/constants/theme';
-import { useSettings } from '@/lib/settings';
-import { MediaType, tmdbClient } from '@/lib/tmdb';
+import { DiscoverSort, MediaType, useMeta } from '@/lib/meta';
 
-const MOVIE_GENRES = [
-  [28, 'Action'], [12, 'Adventure'], [16, 'Animation'], [35, 'Comedy'], [80, 'Crime'], [99, 'Documentary'],
-  [18, 'Drama'], [14, 'Fantasy'], [27, 'Horror'], [9648, 'Mystery'], [10749, 'Romance'], [878, 'Sci-Fi'], [53, 'Thriller'],
-] as const;
-const TV_GENRES = [
-  [10759, 'Action'], [16, 'Animation'], [35, 'Comedy'], [80, 'Crime'], [99, 'Documentary'], [18, 'Drama'],
-  [10751, 'Family'], [10762, 'Kids'], [9648, 'Mystery'], [10765, 'Sci-Fi & Fantasy'], [10764, 'Reality'],
-] as const;
 const SORTS = [
-  ['popularity.desc', 'Popular'],
-  ['primary_release_date.desc', 'Newest'],
-  ['vote_average.desc', 'Top rated'],
+  ['popular', 'Popular'],
+  ['newest', 'Newest'],
+  ['top', 'Top rated'],
 ] as const;
 
 export default function Discover() {
-  const { tmdbKey } = useSettings();
-  const tmdb = useMemo(() => tmdbClient(tmdbKey), [tmdbKey]);
+  const { provider, cacheKey } = useMeta();
   const { width } = useWindowDimensions();
   const [type, setType] = useState<MediaType>('movie');
-  const [genre, setGenre] = useState<number | null>(null);
-  const [sort, setSort] = useState<string>('popularity.desc');
+  const [filter, setFilter] = useState<string | null>(null);
+  const [sort, setSort] = useState<DiscoverSort>('popular');
 
   const cols = width > 700 ? 5 : 3;
   const cardW = (width - 32 - (cols - 1) * 12) / cols;
-  const sortBy = type === 'tv' ? sort.replace('primary_release_date', 'first_air_date') : sort;
-  const today = new Date().toISOString().slice(0, 10);
 
   const q = useInfiniteQuery({
-    queryKey: ['discover', type, genre, sortBy, tmdbKey?.slice(-6)],
-    enabled: !!tmdbKey,
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      tmdb.discover(type, {
-        page: pageParam,
-        sort_by: sortBy,
-        ...(genre ? { with_genres: genre } : {}),
-        ...(sort.startsWith('vote') ? { 'vote_count.gte': 300 } : {}),
-        ...(sort.includes('date') ? { [type === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte']: today, 'vote_count.gte': 20 } : {}),
-      }).then((r) => ({ ...r, results: r.results.map((x) => ({ ...x, media_type: type })) })),
-    getNextPageParam: (last) => (last.page < last.total_pages ? last.page + 1 : undefined),
+    queryKey: ['discover', cacheKey, type, sort, filter],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => provider.discover({ type, sort, filter }, pageParam),
+    getNextPageParam: (last) => last.next,
   });
 
-  const items = q.data?.pages.flatMap((p) => p.results) ?? [];
-  const genres = type === 'movie' ? MOVIE_GENRES : TV_GENRES;
+  // Dedupe across pages: catalogs can shift between requests.
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    return (q.data?.pages.flatMap((p) => p.items) ?? []).filter((i) => !seen.has(i.id) && !!seen.add(i.id));
+  }, [q.data]);
+  const filters = provider.discoverFilters(type, sort);
 
   return (
     <FlatList
@@ -58,7 +42,7 @@ export default function Discover() {
       data={items}
       key={cols}
       numColumns={cols}
-      keyExtractor={(i) => `${i.id}`}
+      keyExtractor={(i) => i.id}
       columnWrapperStyle={{ gap: 12, paddingHorizontal: 16 }}
       contentContainerStyle={{ gap: 16, paddingBottom: 40 }}
       renderItem={({ item }) => <PosterCard item={item} width={cardW} />}
@@ -71,20 +55,29 @@ export default function Discover() {
             value={type}
             onChange={(v) => {
               setType(v as MediaType);
-              setGenre(null);
+              setFilter(null);
             }}
           />
-          <Chips options={SORTS} value={sort} onChange={setSort} />
-          <Chips options={[[0, 'All genres'], ...genres]} value={genre ?? 0} onChange={(v) => setGenre(v ? Number(v) : null)} />
+          <Chips
+            options={SORTS}
+            value={sort}
+            onChange={(v) => {
+              setSort(v);
+              setFilter(null);
+            }}
+          />
+          <Chips
+            options={[['', filters.label], ...filters.options.map((o) => [o.id, o.label] as const)]}
+            value={filter ?? ''}
+            onChange={(v) => setFilter(v || null)}
+          />
         </View>
       }
       ListEmptyComponent={
         q.isLoading ? (
           <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />
         ) : (
-          <Text style={{ color: C.dim, textAlign: 'center', marginTop: 40 }}>
-            {q.error ? (q.error as Error).message : tmdbKey ? 'Nothing found.' : 'Add a TMDB key in Settings.'}
-          </Text>
+          <Text style={{ color: C.dim, textAlign: 'center', marginTop: 40 }}>{q.error ? (q.error as Error).message : 'Nothing found.'}</Text>
         )
       }
       ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator color={C.accent} /> : undefined}
