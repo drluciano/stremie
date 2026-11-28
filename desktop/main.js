@@ -33,7 +33,10 @@ function allowCrossOrigin() {
   ses.webRequest.onHeadersReceived({ urls: ['https://*/*', 'http://*/*'] }, (details, callback) => {
     const headers = { ...details.responseHeaders };
     for (const k of Object.keys(headers)) if (/^access-control-/i.test(k)) delete headers[k];
-    headers['Access-Control-Allow-Origin'] = [ORIGIN];
+    // "*" rather than our own origin: after a cross-origin redirect (Cinemeta sends its catalog requests on to
+    // another host) Chromium sends the follow-up request with Origin "null", which only "*" matches.
+    // The app never sends cookies cross-origin, so "*" is allowed for every request it makes.
+    headers['Access-Control-Allow-Origin'] = ['*'];
     headers['Access-Control-Allow-Headers'] = ['*, Authorization'];
     headers['Access-Control-Allow-Methods'] = ['GET, POST, PUT, PATCH, DELETE, OPTIONS'];
     // Some APIs reject the preflight itself; treat it as OK since the real request follows.
