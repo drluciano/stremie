@@ -5,7 +5,7 @@
  * GET {addon}/stream/movie/{imdbId}.json
  * GET {addon}/stream/series/{imdbId}:{season}:{episode}.json
  */
-import type { MediaType } from './tmdb';
+import type { MediaType } from './meta';
 
 export type StremioStream = {
   name?: string;

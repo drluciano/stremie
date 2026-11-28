@@ -2,7 +2,7 @@
 
 A Stremio / Overseerr-style iOS app for browsing movies and TV and streaming them through **AllDebrid**.
 
-- **Browse**: Home (trending, new in theaters, popular, airing this week, upcoming, top rated), Discover (movies/series by genre and sort), Search, and detail pages with cast, trailer, recommendations, and a season/episode picker. Metadata comes from TMDB.
+- **Browse**: Home (trending, new in theaters, popular, airing this week, upcoming, top rated), Discover (movies/series by genre and sort), Search, and detail pages with cast, trailer, recommendations, and a season/episode picker. Metadata comes from Cinemeta (Stremio's free catalog, no key needed) by default, or from TMDB if you pick it in Settings and add a key.
 - **AllDebrid sign-in**: log in with a PIN (`/pin/get` → enter the code at alldebrid.com/pin → app polls `/pin/check`) or paste an API key. The key is stored in the iOS Keychain via `expo-secure-store`.
 - **Streams**: any Stremio addon that returns torrent streams (default: Torrentio, unconfigured). Results are sorted by quality then seeders, with 4K / 1080p / 720p filters and HDR/DV/HEVC/MKV tags.
 - **Resolve**: tapping a stream sends the hash to AllDebrid (`magnet/upload`), waits briefly if it is not cached, picks the right file (exact filename, then `SxxEyy` match, then largest video, skipping samples), and unlocks it (`link/unlock`, handling delayed links).
@@ -13,7 +13,9 @@ A Stremio / Overseerr-style iOS app for browsing movies and TV and streaming the
 
 | Path | What it does |
 | --- | --- |
-| `lib/tmdb.ts` | TMDB client (v3 API key or v4 read access token) |
+| `lib/meta.ts` | Source-agnostic metadata layer used by every screen |
+| `lib/cinemeta.ts` | Cinemeta client (default, keyless, IMDb IDs) |
+| `lib/tmdb.ts` | TMDB client (v3 API key or v4 read access token), optional |
 | `lib/alldebrid.ts` | AllDebrid v4 client: PIN login, user, magnets, link unlock |
 | `lib/addons.ts` | Stremio addon `stream` resource + Torrentio title parsing |
 | `lib/resolve.ts` | Hash → AllDebrid → playable URL, file picking |
@@ -38,9 +40,9 @@ npx expo start          # scan the QR code with the iPhone camera → opens in E
 
 In the app, open **Settings** and:
 
-1. **TMDB**: create a free key at <https://www.themoviedb.org/settings/api> and paste either the *API Key* or the *API Read Access Token*. (Or set `EXPO_PUBLIC_TMDB_API_KEY` in a `.env` file to bake one in.)
-2. **AllDebrid**: tap *Log in with PIN* and enter the code at alldebrid.com/pin, or paste a key from <https://alldebrid.com/apikeys>.
-3. Optionally install **Infuse**, **VLC** or **Outplayer** for MKV files.
+1. **AllDebrid**: tap *Log in with PIN* and enter the code at alldebrid.com/pin, or paste a key from <https://alldebrid.com/apikeys>.
+2. Optionally install **Infuse**, **VLC** or **Outplayer** for MKV files.
+3. Optional: under **Browse metadata**, switch to **TMDB** and paste a free key from <https://www.themoviedb.org/settings/api> (API Key or Read Access Token) for trending lists, cast photos and recommendations. Browsing works without it.
 
 ## 2. TestFlight from GitHub Actions (no Mac needed)
 

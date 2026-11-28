@@ -14,7 +14,7 @@ import { AppState, Platform } from 'react-native';
 import type { ParsedStream } from './addons';
 import { NotCachedError, resolveStream } from './resolve';
 import { useSettings } from './settings';
-import type { MediaType } from './tmdb';
+import type { MediaType } from './meta';
 
 export const DOWNLOADS_SUPPORTED = Platform.OS !== 'web' && !!FS.documentDirectory;
 const DIR = `${FS.documentDirectory ?? ''}Downloads/`;
@@ -25,7 +25,10 @@ export type DownloadStatus = 'queued' | 'resolving' | 'downloading' | 'paused' |
 
 export type DownloadMeta = {
   type: MediaType;
-  tmdbId: number;
+  /** IMDb ID. New downloads are keyed by it, so they match whichever metadata source is active. */
+  imdbId?: string;
+  /** Only on downloads made before Cinemeta support, which were keyed by TMDB ID. */
+  tmdbId?: number;
   title: string;
   season?: number;
   episode?: number;
@@ -51,8 +54,12 @@ export type DownloadItem = DownloadMeta & {
 };
 
 export const fileUriOf = (d: DownloadItem) => (d.localName ? DIR + d.localName : undefined);
-export const downloadKey = (m: Pick<DownloadMeta, 'type' | 'tmdbId' | 'season' | 'episode'>) =>
-  m.type === 'tv' ? `tv-${m.tmdbId}-s${m.season}e${m.episode}` : `movie-${m.tmdbId}`;
+type MatchMeta = Pick<DownloadMeta, 'type' | 'imdbId' | 'tmdbId' | 'season' | 'episode'>;
+const keyFor = (m: MatchMeta, id: string | number) => (m.type === 'tv' ? `tv-${id}-s${m.season}e${m.episode}` : `movie-${id}`);
+export const downloadKey = (m: MatchMeta) => keyFor(m, m.imdbId ?? m.tmdbId ?? 'unknown');
+/** Every ID prefix a movie or episode may be stored under: IMDb for new downloads, TMDB for older ones. */
+const matchKeys = (m: MatchMeta) =>
+  [m.imdbId && keyFor(m, m.imdbId), m.tmdbId != null && keyFor(m, m.tmdbId)].filter((k): k is string => !!k).map((k) => k + '-');
 
 type Ctx = {
   items: DownloadItem[];
@@ -61,8 +68,8 @@ type Ctx = {
   resume: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
   /** The finished download for a movie or episode, if any. */
-  findDone: (m: Pick<DownloadMeta, 'type' | 'tmdbId' | 'season' | 'episode'>) => DownloadItem | undefined;
-  findAny: (m: Pick<DownloadMeta, 'type' | 'tmdbId' | 'season' | 'episode'>) => DownloadItem | undefined;
+  findDone: (m: MatchMeta) => DownloadItem | undefined;
+  findAny: (m: MatchMeta) => DownloadItem | undefined;
   freeBytes: number | null;
   usedBytes: number;
 };
@@ -297,16 +304,16 @@ export function DownloadsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const findDone = useCallback(
-    (m: Pick<DownloadMeta, 'type' | 'tmdbId' | 'season' | 'episode'>) => {
-      const k = downloadKey(m) + '-';
-      return items.find((d) => d.id.startsWith(k) && d.status === 'done');
+    (m: MatchMeta) => {
+      const ks = matchKeys(m);
+      return items.find((d) => d.status === 'done' && ks.some((k) => d.id.startsWith(k)));
     },
     [items]
   );
   const findAny = useCallback(
-    (m: Pick<DownloadMeta, 'type' | 'tmdbId' | 'season' | 'episode'>) => {
-      const k = downloadKey(m) + '-';
-      return items.find((d) => d.id.startsWith(k));
+    (m: MatchMeta) => {
+      const ks = matchKeys(m);
+      return items.find((d) => ks.some((k) => d.id.startsWith(k)));
     },
     [items]
   );

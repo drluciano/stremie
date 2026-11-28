@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { PosterCard } from '@/components/PosterRow';
 import { Field } from '@/components/ui';
 import { C } from '@/constants/theme';
-import { useSettings } from '@/lib/settings';
-import { tmdbClient } from '@/lib/tmdb';
+import { useMeta } from '@/lib/meta';
 
 export default function Search() {
-  const { tmdbKey } = useSettings();
-  const tmdb = useMemo(() => tmdbClient(tmdbKey), [tmdbKey]);
+  const { provider, cacheKey } = useMeta();
   const { width } = useWindowDimensions();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
@@ -21,11 +19,11 @@ export default function Search() {
   }, [text]);
 
   const q = useQuery({
-    queryKey: ['search', query, tmdbKey?.slice(-6)],
-    queryFn: () => tmdb.search(query),
-    enabled: !!tmdbKey && query.length > 1,
+    queryKey: ['search', cacheKey, query],
+    queryFn: () => provider.search(query),
+    enabled: query.length > 1,
   });
-  const items = (q.data?.results ?? []).filter((i) => i.media_type === 'movie' || i.media_type === 'tv');
+  const items = q.data ?? [];
 
   const cols = width > 700 ? 5 : 3;
   const cardW = (width - 32 - (cols - 1) * 12) / cols;
@@ -47,7 +45,7 @@ export default function Search() {
         key={cols}
         numColumns={cols}
         keyboardDismissMode="on-drag"
-        keyExtractor={(i) => `${i.media_type}-${i.id}`}
+        keyExtractor={(i) => `${i.type}-${i.id}`}
         columnWrapperStyle={{ gap: 12, paddingHorizontal: 16 }}
         contentContainerStyle={{ gap: 16, paddingVertical: 8, paddingBottom: 40 }}
         renderItem={({ item }) => <PosterCard item={item} width={cardW} />}

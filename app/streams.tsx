@@ -11,7 +11,7 @@ import { EXTERNAL_PLAYERS, openInExternal } from '@/lib/players';
 import { NotCachedError, ResolveProgress, Resolved, isNativePlayable, resolveStream } from '@/lib/resolve';
 import { DOWNLOADS_SUPPORTED, useDownloads } from '@/lib/downloads';
 import { useSettings } from '@/lib/settings';
-import { MediaType } from '@/lib/tmdb';
+import type { MediaType } from '@/lib/meta';
 
 const QUALITIES = ['All', '2160p', '1080p', '720p'] as const;
 
@@ -76,12 +76,13 @@ export default function Streams() {
       Alert.alert('AllDebrid not connected', 'Log in to AllDebrid in Settings first.');
       return;
     }
-    if (!p.tmdbId) return;
+    if (!p.imdb) return;
     try {
       await downloads.start(
         {
           type: p.type,
-          tmdbId: Number(p.tmdbId),
+          imdbId: p.imdb,
+          ...(p.tmdbId ? { tmdbId: Number(p.tmdbId) } : {}),
           title: p.title,
           season,
           episode,
@@ -164,7 +165,7 @@ export default function Streams() {
               busy={busy?.key === item.key ? busy.progress : null}
               disabled={!!busy && busy.key !== item.key}
               onPress={() => onPick(item)}
-              onDownload={DOWNLOADS_SUPPORTED && p.tmdbId ? () => onDownload(item) : undefined}
+              onDownload={DOWNLOADS_SUPPORTED && p.imdb ? () => onDownload(item) : undefined}
               onCancel={() => {
                 cancel.current.cancelled = true;
                 setBusy(null);
